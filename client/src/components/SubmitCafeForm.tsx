@@ -5,46 +5,48 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Coffee, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "@tanstack/react-query";
 
-interface SubmitCafeFormProps {
-  onSubmit?: (data: CafeSubmission) => void;
-}
-
-export interface CafeSubmission {
-  cafeName: string;
-  cafeLocation: string;
-  submitterName: string;
-  phoneNumber: string;
-}
-
-export default function SubmitCafeForm({ onSubmit }: SubmitCafeFormProps) {
+export default function SubmitCafeForm() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState<CafeSubmission>({
+  const [formData, setFormData] = useState({
     cafeName: "",
     cafeLocation: "",
     submitterName: "",
     phoneNumber: "",
   });
 
+  const submitMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const res = await apiRequest('POST', '/api/submit-cafe', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/cafe-submissions'] });
+      toast({
+        title: "제보 완료!",
+        description: "소중한 정보 감사합니다. 검토 후 등록하겠습니다.",
+      });
+      setFormData({
+        cafeName: "",
+        cafeLocation: "",
+        submitterName: "",
+        phoneNumber: "",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "제보 실패",
+        description: "다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form submitted:', formData);
-    
-    if (onSubmit) {
-      onSubmit(formData);
-    }
-    
-    toast({
-      title: "제보 완료!",
-      description: "소중한 정보 감사합니다. 검토 후 등록하겠습니다.",
-    });
-    
-    setFormData({
-      cafeName: "",
-      cafeLocation: "",
-      submitterName: "",
-      phoneNumber: "",
-    });
+    submitMutation.mutate(formData);
   };
 
   return (
@@ -104,9 +106,15 @@ export default function SubmitCafeForm({ onSubmit }: SubmitCafeFormProps) {
           />
         </div>
 
-        <Button type="submit" className="w-full" size="lg" data-testid="button-submit-cafe">
+        <Button 
+          type="submit" 
+          className="w-full" 
+          size="lg"
+          disabled={submitMutation.isPending}
+          data-testid="button-submit-cafe"
+        >
           <Send className="w-4 h-4 mr-2" />
-          제보하기
+          {submitMutation.isPending ? "제출 중..." : "제보하기"}
         </Button>
       </form>
     </Card>
